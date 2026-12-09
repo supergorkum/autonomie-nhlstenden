@@ -7,12 +7,11 @@ const liveProxy = process.env.ANHL_LIVE_PROXY === '1'
   ? { '/api': { target: 'https://autonomie-nhlstenden.netlify.app', changeOrigin: true, secure: true } }
   : undefined
 
-export default defineConfig(({mode}) => ({
-  define: mode === 'gast' ? { 'import.meta.env.VITE_API_TOKEN': 'undefined' } : {},
+export default defineConfig({
   plugins: [react()],
   server: { proxy: liveProxy },
   build: {
     outDir: 'dist',
     sourcemap: false
   }
-}))
+})
