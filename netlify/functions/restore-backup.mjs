@@ -19,7 +19,7 @@ export default async (request) => {
       return new Response(JSON.stringify({ error: "Ongeldige backup key" }), { status: 400 });
     }
 
-    const store = getStore("nhl-assessment");
+    const store = getStore({name:"nhl-assessment",consistency:"strong"});
     const backup = await store.get(key, { type: "json" });
     if (!backup || !Array.isArray(backup.apps)) {
       return new Response(JSON.stringify({ error: "Backup niet gevonden" }), { status: 404 });
@@ -38,7 +38,9 @@ export default async (request) => {
     }
 
     // Herstel de apps
-    await store.setJSON("apps", backup.apps);
+    const current=await store.getWithMetadata('apps',{type:'json'});
+    const result=await store.setJSON("apps",backup.apps,current?.etag?{onlyIfMatch:current.etag}:{onlyIfNew:true});
+    if(!result.modified)return new Response('De gegevens werden intussen gewijzigd.',{status:409});
 
     return new Response(JSON.stringify({
       ok: true,

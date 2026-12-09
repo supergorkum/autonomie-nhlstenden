@@ -21,11 +21,16 @@ export default async (request) => {
     if (!Array.isArray(data)) {
       return new Response(JSON.stringify({ error: "Invalid payload: expected array" }), { status: 400 });
     }
-    const store = getStore("nhl-assessment");
-    await store.setJSON("apps", data);
+    const rev=request.headers.get("x-assessment-revision");
+    if(!rev)return new Response('Herlaad de pagina om de huidige scores te laden.',{status:428});
+    const store=getStore({name:"nhl-assessment",consistency:"strong"});
+    const result=await store.setJSON("apps",data,rev==="empty"?{onlyIfNew:true}:{onlyIfMatch:rev});
+    if(!result.modified)return new Response('De gegevens werden intussen gewijzigd.',{status:409});
+    const readback=await store.getWithMetadata("apps",{type:"json"});
+    if(!readback?.etag||JSON.stringify(readback.data)!==JSON.stringify(data))return new Response('Opslag niet bevestigd.',{status:409});
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Cache-Control":"no-store", "X-Assessment-Revision":readback.etag },
     });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });

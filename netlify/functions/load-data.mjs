@@ -17,11 +17,11 @@ export default async (request) => {
   }
 
   try {
-    const store = getStore("nhl-assessment");
-    const data = await store.get("apps", { type: "json" });
-    return new Response(JSON.stringify(data ?? []), {
+    const store = getStore({name:"nhl-assessment",consistency:"strong"});
+    const entry = await store.getWithMetadata("apps", { type: "json" });
+    return new Response(JSON.stringify(entry?.data ?? []), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Cache-Control":"no-store", "X-Assessment-Revision":entry?.etag || "empty" },
     });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
