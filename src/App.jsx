@@ -34,7 +34,8 @@ export class ErrorBoundary extends React.Component {
 // ──────────────────────────────────────────────────────────────
 // VERSIE: verhoog met 0.1 bij elke release
 // ──────────────────────────────────────────────────────────────
-const VERSION = "v2.9";
+const VERSION = "v3.0";
+const GAST = import.meta.env.BASE_URL === "/gast/";
 // Wachtwoord voor Beheer (v2.9, op verzoek van Edgar, 2 november 2026). Hier staat
 // alleen een gezouten PBKDF2-hash; het wachtwoord zelf staat in .sleutels/ en mag
 // nergens in git komen (npm run controle houdt dat tegen). Nieuw wachtwoord: maak
@@ -1461,7 +1462,7 @@ function QuestionCard({ q, value, onChange, dir, note, onNoteChange, useSecondar
         </p>
       )}
       {/* Motivatieveld */}
-      <div className="mt-3">
+      {!GAST && <div className="mt-3">
         <label style={{ fontSize:10, color:"#6b7280", fontWeight:600, display:"block", marginBottom:3 }}>
           Motivatie / toelichting score <span style={{ fontWeight:400 }}>(optioneel)</span>
           {useSecondaryName && appNameSecondary && appName !== appNameSecondary && (
@@ -1497,7 +1498,7 @@ function QuestionCard({ q, value, onChange, dir, note, onNoteChange, useSecondar
         {note && (
           <p style={{ fontSize:9, color:"#16a34a", marginTop:2 }}>✓ Motivatie opgeslagen</p>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -2199,14 +2200,17 @@ function GeoKaartCompact({ apps, useSecondaryName, calcScores, appColor, d3 }) {
 
 function App() {
   // ── Login state ─────────────────────────────────────────────
-  const [loggedIn,   setLoggedIn]   = useState(false);
+  const [loggedIn,   setLoggedIn]   = useState(GAST);
   const [loginInput, setLoginInput] = useState("");
   // Geen toegangscode meer in de browser (v2.7, besluit van Edgar, 1 november 2026):
   // de hele site staat achter de toegang van A.I. 2 Business (sinds v2.8). Niet terugzetten
   // tenzij Edgar erom vraagt.
   // API-token: komt uit VITE_API_TOKEN (gezet in Netlify) en gaat als request-header
   // mee, zodat de Netlify Functions server-side kunnen controleren of het verzoek geldig is.
-  const apiToken = sessionStorage.getItem("nhl_api_token") || "";
+  const apiToken = GAST ? "" : (sessionStorage.getItem("nhl_api_token") || "");
+  const revision = useRef("");
+  const baseline = useRef(null);
+  const bezig = useRef(false);
 
   // ── App state ────────────────────────────────────────────────
   const [apps,       setApps]      = useState([]);
@@ -2243,7 +2247,7 @@ function App() {
   const [serverBackups, setServerBackups] = useState([]); // lijst van server-backups
   const [backupsLoaded, setBackupsLoaded] = useState(false);
   const [backupBezig, setBackupBezig] = useState(false);
-  const [view,       setView]      = useState("about");
+  const [view,       setView]      = useState(GAST ? "apps" : "about");
   const [aboutTab,   setAboutTab]  = useState("over");
   const [snapshots,  setSnapshots] = useState(() => {
     try {
@@ -2298,6 +2302,14 @@ function App() {
   // ── Laden van gedeelde data via Netlify Blobs API ───────────
   useEffect(() => {
     if (!loggedIn) return;
+    if (GAST) {
+      fetch("/api/gast-scores",{cache:"no-store"}).then(r=> {
+        if(r.status===401){location.replace("/gast/inloggen");throw new Error("Gastcode nodig");}
+        if(!r.ok)throw new Error("Laden");
+        return r.json();
+      }).then(data=>{setApps(data);setReady(true);}).catch(()=>setSaveError(true));
+      return;
+    }
     // Haal laatste backup en export timestamp op
     Promise.all([
       fetch("/api/list-backups", { headers: { "x-api-token": apiToken } }).then(r => r.json()),
@@ -2330,7 +2342,11 @@ function App() {
         const r = await fetch("/api/load-data", { headers: { "x-api-token": apiToken } });
         if (r.ok) {
           const data = await r.json();
-          if (Array.isArray(data)) setApps(data);
+          if (Array.isArray(data)) {
+            revision.current=r.headers.get("X-Assessment-Revision") || "";
+            baseline.current=JSON.stringify(data);
+            setApps(data);
+          }
         }
       } catch {
         // Fallback: lokale opslag als API niet bereikbaar is
@@ -2346,31 +2362,37 @@ function App() {
 
   // ── Opslaan naar gedeelde API (debounced 800ms) ─────────────
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || GAST || saving || !revision.current || JSON.stringify(apps)===baseline.current) return;
     const timer = setTimeout(async () => {
+      if(bezig.current) return;
+      bezig.current=true;
       setSaveError(false);
       setSaving(true);
       try {
         const r = await fetch("/api/save-data", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-api-token": apiToken },
+          headers: { "Content-Type": "application/json", "x-api-token": apiToken, "x-assessment-revision":revision.current },
           body: JSON.stringify(apps)
         });
         if (!r.ok) throw new Error("save failed");
+        revision.current=r.headers.get("X-Assessment-Revision") || "";
+        baseline.current=JSON.stringify(apps);
         // Lokale backup
         localStorage.setItem("nhl_sov_v2", JSON.stringify(apps));
         setLastSaved(new Date().toISOString());
         setSaveError(false);
       } catch {
         setSaveError(true);
+        revision.current="";
         // Sla toch lokaal op als fallback
         try { localStorage.setItem("nhl_sov_v2", JSON.stringify(apps)); } catch {}
       } finally {
+        bezig.current=false;
         setSaving(false);
       }
     }, 200);
     return () => clearTimeout(timer);
-  }, [apps, ready]);
+  }, [apps, ready, saving]);
 
   // ── Login handler ────────────────────────────────────────────
   // Het inlogscherm blijft staan, maar laat iedereen door, ook met een leeg veld.
@@ -2402,7 +2424,7 @@ function App() {
           {/* Logo boven het kaartje */}
           <div className="flex items-center justify-center gap-3 mb-8">
             <img
-              src="/nhl-logo-transparent.png"
+              src={import.meta.env.BASE_URL+"nhl-logo-transparent.png"}
               alt="NHL Stenden"
               style={{ height:48, width:48, objectFit:"contain" }}
             />
@@ -2509,11 +2531,24 @@ function App() {
     setView("assess");
   }
 
-  function setScore(appId, key, val) {
+  async function setScore(appId, key, val) {
+    if(GAST){
+      if(bezig.current)return;
+      const vorig=apps.find(a=>a.id===appId)?.scores?.[key]||0;
+      if(vorig===val)return;
+      bezig.current=true;setSaving(true);setSaveError(false);
+      try {
+        const r=await fetch("/api/gast-scores",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:appId,key,value:val,vorig})});
+        if(r.status===401){location.replace("/gast/inloggen");return;}
+        if(!r.ok)throw new Error("Score niet bevestigd");
+        setLastSaved(new Date().toISOString());
+      }catch{setSaveError(true);return;}finally{bezig.current=false;setSaving(false);}
+    }
     setApps(p => p.map(a => a.id === appId ? { ...a, scores: { ...a.scores, [key]: val } } : a));
   }
 
   function setNote(appId, key, tekst) {
+    if (GAST) return;
     setApps(p => p.map(a => a.id === appId
       ? { ...a, notes: { ...(a.notes || {}), [key]: tekst } }
       : a
@@ -4384,11 +4419,11 @@ ${(function(){
         <div className="p-5 max-w-4xl mx-auto">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold" style={{ color:"#162D6E" }}>Applicaties ({apps.length})</h2>
-            <button onClick={() => setShowModal(true)}
+            {!GAST && <button onClick={() => setShowModal(true)}
               className="text-white text-sm px-4 py-2 font-medium"
               style={{ background:"#1E3A8A", borderRadius:4 }}>
               + Toevoegen
-            </button>
+            </button>}
           </div>
 
           {apps.length === 0 ? (
@@ -4420,10 +4455,10 @@ ${(function(){
                       </div>
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
-                      <button onClick={() => { setSelId(a.id); setStep(0); setAssessReadOnly(!adminUnlocked); setView("assess"); }}
+                      <button onClick={() => { setSelId(a.id); setStep(0); setAssessReadOnly(!adminUnlocked && !GAST); setView("assess"); }}
                         className="text-white text-xs px-3 py-1.5 font-medium"
                         style={{ background: adminUnlocked ? "#1E3A8A" : "#6b7280", borderRadius:4 }}>
-                        {adminUnlocked ? "✏️ Bewerken" : "👁 Bekijken"}
+                        {GAST ? "✏️ Scoren" : adminUnlocked ? "✏️ Bewerken" : "👁 Bekijken"}
                       </button>
                     </div>
                   </div>
@@ -4586,7 +4621,7 @@ ${(function(){
                   ))}
                 </div>
               ))}
-              <button onClick={() => setView("dashboard")}
+              <button onClick={() => setView(GAST ? "apps" : "dashboard")}
                 className="w-full text-white py-3 text-sm font-medium mb-4"
                 style={{ background:"#1E3A8A", borderRadius:4 }}>
                 ✓ Afronden en naar Dashboard →
@@ -7002,7 +7037,7 @@ ${(function(){
 
   if (!ready) return (
     <div className="flex items-center justify-center h-screen text-sm" style={{ background:"#F8F9FB", color:"#6b7280" }}>
-      Laden...
+      {saveError ? "Laden niet gelukt. Vernieuw de pagina." : "Laden..."}
     </div>
   );
 
@@ -7014,7 +7049,7 @@ ${(function(){
         {/* Logo + titel */}
         <div className="flex items-center gap-3">
           <img
-            src="/nhl-logo-transparent.png"
+            src={import.meta.env.BASE_URL+"nhl-logo-transparent.png"}
             alt="NHL Stenden"
             style={{ height:40, width:40, objectFit:"contain", display:"block", flexShrink:0 }}
           />
@@ -7022,7 +7057,7 @@ ${(function(){
           <div>
             <h1 className="font-extrabold text-white leading-tight" style={{ fontSize:14, letterSpacing:"0.01em" }}>Digitale Autonomie-assessment</h1>
             <p style={{ fontSize:11, color:"#bfdbfe", marginTop:1 }}>
-              Prototype · Ambassadeurslijn Digitale Autonomie
+              {GAST ? "Gasttoegang · Applicaties bekijken en scoren" : "Prototype · Ambassadeurslijn Digitale Autonomie"}
             </p>
           </div>
         </div>
@@ -7058,7 +7093,7 @@ ${(function(){
           )}
           {saveError && (
             <span className="text-xs px-2 py-1 rounded" style={{ background:"rgba(220,38,38,0.3)", color:"#fca5a5" }}>
-              ⚠️ Opslaan mislukt
+              ⚠️ Opslaan mislukt. Vernieuw de pagina vóór een nieuwe poging.
             </span>
           )}
           {!saving && !saveError && ready && (
@@ -7117,7 +7152,7 @@ ${(function(){
             { k:"SPACER",    label:"" },
             { k:"CHANGELOG", label:"📋 Changelog" },
             { k:"admin",     label:"🔐 Beheer" },
-          ].map(t => {
+          ].filter(t=>!GAST || ["apps","assess"].includes(t.k)).map(t => {
             if (t.k === "SPACER") return <div key="spacer" className="flex-1"/>;
             if (t.k === "CHANGELOG") return (
               <button key={t.k} onClick={() => setShowChangelog(true)}
@@ -7166,7 +7201,7 @@ ${(function(){
         {view === "bestuur"   && Bestuur()}
         {view === "about"     && About()}
         {view === "transparantie" && Transparantie()}
-        {view === "admin"     && Admin()}
+        {!GAST && view === "admin" && Admin()}
       </main>
 
       {/* ── Changelog modal: root level zodat hij altijd beschikbaar is ── */}

@@ -1,3 +1,5 @@
+import { geldig as gastGeldig, fromCook, noCache } from '../shared/gast-auth.mjs';
+
 // Slot van A.I. 2 Business voor deze demo. Vervangt het Netlify-sitewachtwoord.
 // Wie op de portfolio (https://edgar-van-gorkum.netlify.app) is ingelogd en daar
 // op de demo klikt, krijgt een doorgangspas mee in de link (?a2b=...). Deze
@@ -32,6 +34,20 @@ async function geldig(pas, modus) {
 
 export default async (request, context) => {
   const url = new URL(request.url);
+
+  if (url.pathname === '/gast/inloggen' || url.pathname === '/api/gast-scores') return;
+  if (url.pathname === '/gast' || url.pathname === '/gast/' || url.pathname === '/gast/index.html' || ['/gast/nhl-logo-transparent.png','/gast/nhl-logo-wit.png','/gast/favicon.svg'].includes(url.pathname) || /^\/gast\/assets\/[A-Za-z0-9_.-]+$/.test(url.pathname)) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, {status:405,headers:noCache});
+    if (await gastGeldig(fromCook(request), Netlify.env.get('ANHL_GAST_CODE_SHA256'))) {
+      if (url.pathname === '/gast') return new Response(null,{status:302,headers:{...noCache,Location:'/gast/'}});
+      const downstream = await context.next();
+      const responseHeaders = new Headers(downstream.headers);
+      for (const [k,v] of Object.entries(noCache)) responseHeaders.set(k,v);
+      return new Response(downstream.body,{status:downstream.status,headers:responseHeaders});
+    }
+    if (url.pathname.startsWith('/gast/assets/')) return new Response(null,{status:401,headers:noCache});
+    return new Response(null,{status:302,headers:{...noCache,Location:'/gast/inloggen'}});
+  }
 
   const nieuw = url.searchParams.get('a2b');
   if (nieuw && (await geldig(nieuw, 'link'))) {
