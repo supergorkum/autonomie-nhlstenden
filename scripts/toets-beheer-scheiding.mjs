@@ -48,7 +48,6 @@ test('de hash in de server is dezelfde als in src/App.jsx', () => {
 test('zonder ANHL_SITE_AUTH verandert er niets: geen beheersessie nodig', async () => {
   assert.equal(await beheerVereist(verzoek('/api/restore-backup', { method: 'POST' }), undefined), null);
   assert.equal(await beheerVereist(verzoek('/api/restore-backup', { method: 'POST' }), 'ongeldig'), null);
-  assert.equal(await beheerVereist(new Request('https://main--autonomie-nhlstenden.netlify.app/x'), cfgTekst), null);
 });
 test('met ANHL_SITE_AUTH: token of siteSessie alleen geeft geen beheer (403)', async () => {
   const zonder = await beheerVereist(verzoek('/api/restore-backup', { method: 'POST', headers: { 'x-api-token': 'iets' } }), cfgTekst);
@@ -121,5 +120,41 @@ test('functiebestanden: restore- en force-backup weigeren zonder beheersessie, v
     assert.equal(metSite.status, 403, naam + ' met sitesessie');
     const nietToken = await f(verzoek('/api/' + naam, { method: methode, headers: { cookie: BEHEER + '=' + await maakBeheerSessie(cfg) }, body: '{}' }));
     assert.equal(nietToken.status, 401, naam + ' beheersessie zonder token');
+  }
+});
+
+test('onafhankelijk van het adres: ook permanente deployadressen, branchadres en http eisen een beheersessie', async () => {
+  const b = await maakBeheerSessie(cfg);
+  const adressen = [
+    'https://main--autonomie-nhlstenden.netlify.app', 'https://6b1ae39ea4953c0c0380ff64--autonomie-nhlstenden.netlify.app',
+    'https://deploy-preview-3--autonomie-nhlstenden.netlify.app', 'http://autonomie-nhlstenden.netlify.app',
+    'https://AUTONOMIE-NHLSTENDEN.netlify.app.evil.example', 'https://autonomie-nhlstenden.netlify.app:8443',
+  ];
+  for (const a of adressen) {
+    for (const pad of ['/api/restore-backup', '/.netlify/functions/restore-backup', '/api/force-backup', '/.netlify/functions/force-backup']) {
+      const zonder = await beheerVereist(new Request(a + pad, { method: 'POST' }), cfgTekst);
+      assert.equal(zonder?.status, 403, a + pad);
+      // zelfs een geldig koekje van het canonieke adres telt hier niet
+      const met = await beheerVereist(new Request(a + pad, { method: 'POST', ...metKoek(BEHEER, b) }), cfgTekst);
+      assert.equal(met?.status, 403, a + pad + ' met koek');
+    }
+  }
+  // canoniek adres blijft werken met beheersessie
+  assert.equal(await beheerVereist(verzoek('/api/restore-backup', { method: 'POST', ...metKoek(BEHEER, b) }), cfgTekst), null);
+});
+test('beheerlogin wordt buiten het canonieke adres niet uitgegeven', async () => {
+  const st = opslag();
+  const r = await verwerkBeheerLogin(new Request('https://main--autonomie-nhlstenden.netlify.app/api/beheer-inloggen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wachtwoord: 'fictief-beheer-ww' }) }),
+    { ip: '203.0.113.9' }, { cfg: null, limiet: limiet(st), wachtwoordKlopt: klopt });
+  assert.equal(r.status, 404);
+  const bron = readFileSync(new URL('../netlify/functions/beheer-inloggen.mjs', import.meta.url), 'utf8');
+  assert.match(bron, /origin === SITE_ORIGIN \? leesSiteConfig/);
+});
+test('scorefuncties blijven buiten de beheerscheiding', () => {
+  for (const f of ['load-data', 'save-data', 'list-backups', 'load-export-timestamp', 'save-export-timestamp', 'scheduled-backup']) {
+    assert.doesNotMatch(readFileSync(new URL('../netlify/functions/' + f + '.mjs', import.meta.url), 'utf8'), /beheer/i, f);
+  }
+  for (const f of ['restore-backup', 'force-backup']) {
+    assert.match(readFileSync(new URL('../netlify/functions/' + f + '.mjs', import.meta.url), 'utf8'), /beheerVereist\(request\)/, f);
   }
 });

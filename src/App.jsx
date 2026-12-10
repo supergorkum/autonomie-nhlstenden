@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component {
 // ──────────────────────────────────────────────────────────────
 // VERSIE: verhoog met 0.1 bij elke release
 // ──────────────────────────────────────────────────────────────
-const VERSION = "v3.2";
+const VERSION = "v3.3";
 // Wachtwoord voor Beheer (v2.9, op verzoek van Edgar, 2 november 2026). Hier staat
 // alleen een gezouten PBKDF2-hash; het wachtwoord zelf staat in .sleutels/ en mag
 // nergens in git komen (npm run controle houdt dat tegen). Nieuw wachtwoord: maak
@@ -61,6 +61,13 @@ function dn(app, useSecondary) {
 }
 
 const CHANGELOG = [
+  {
+    versie: "v3.3",
+    datum: "10 december 2026",
+    wijzigingen: [
+      "De beheercontrole op back-up maken en herstellen geldt nu op elk adres van de site, ook op het permanente adres van een deploy, niet alleen op het hoofdadres",
+    ],
+  },
   {
     versie: "v3.2",
     datum: "10 december 2026",

@@ -16,7 +16,7 @@ Doel: de site op https://autonomie-nhlstenden.netlify.app is rechtstreeks te ope
 
 Het token `VITE_API_TOKEN` zit in de bundel en is dus voor iedereen die de pagina ziet zichtbaar. Het is geen bewijs van beheerrechten. Daarom geldt, zodra `ANHL_SITE_AUTH` geldig is en alleen op het productieadres:
 
-- `restore-backup` (ook de voorvertoning) en `force-backup` eisen naast `x-api-token` een beheersessie: koek `__Host-anhl-beheer`, 2 uur, ondertekend met dezelfde sleutel, aparte HMAC-context.
+- `restore-backup` (ook de voorvertoning) en `force-backup` eisen, op elk adres van de site (ook het permanente adres van een deploy; sinds v3.3), naast `x-api-token` een beheersessie: koek `__Host-anhl-beheer`, 2 uur, ondertekend met dezelfde sleutel, aparte HMAC-context.
 - De beheersessie komt alleen uit `POST /api/beheer-inloggen`, dat het beheerwachtwoord server-side controleert tegen dezelfde gezouten hash als `BEHEER_SLOT` in `src/App.jsx` (de test `toets-beheer-scheiding.mjs` bewaakt dat ze gelijk blijven). Het sitewachtwoord geeft nooit een beheersessie. Pogingen zijn begrensd (store `nhl-beheer-pogingen`).
 - De Beheer-ingang in de app roept die login aan na de controle in de browser.
 - Zonder `ANHL_SITE_AUTH` verandert er niets aan bestaande toegang.
