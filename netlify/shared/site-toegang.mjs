@@ -6,6 +6,8 @@ export const SITE_ORIGIN = 'https://autonomie-nhlstenden.netlify.app';
 export const SITE_LOGIN = '/api/site-inloggen';
 export const SESSIE = '__Host-anhl-site';
 export const FORMULIER = '__Host-anhl-site-form';
+export const BEHEER = '__Host-anhl-beheer';
+export const BEHEER_TTL = 2 * 60 * 60;
 export const TTL = 12 * 60 * 60;
 export const PORTFOLIO = 'https://edgar-van-gorkum.netlify.app';
 export const noCache = {
@@ -46,7 +48,7 @@ export function leesCookie(req, naam) {
   return v.length === 1 ? v[0] : '';
 }
 export function koekje(naam, waarde, maxAge) {
-  if (naam !== SESSIE && naam !== FORMULIER) throw new TypeError('Ongeldig koekje');
+  if (naam !== SESSIE && naam !== FORMULIER && naam !== BEHEER) throw new TypeError('Ongeldig koekje');
   return naam + '=' + waarde + '; Path=/; Secure; HttpOnly; SameSite=' + (naam === SESSIE ? 'Lax' : 'Strict') + '; Max-Age=' + maxAge;
 }
 async function mac(cfg, label, waarde, gebruik) {
@@ -115,4 +117,21 @@ export function siteInlogpagina(melding = '', status = 200, extra = {}) {
   });
   h.append('Set-Cookie', koekje(FORMULIER, code, 600));
   return new Response(html, { status, headers: h });
+}
+
+// Beheersessie: aparte ondertekende koek (label 'beheer'), alleen uit te geven na het beheerwachtwoord.
+// Een siteSessie of doorgangspas geeft dit nooit.
+export async function maakBeheerSessie(cfg, nu = Date.now()) {
+  const body = '1.' + (Math.floor(nu / 1000) + BEHEER_TTL) + '.' + random(16);
+  const { key, msg } = await mac(cfg, 'beheer', body, 'sign');
+  return body + '.' + toHex(await crypto.subtle.sign('HMAC', key, msg));
+}
+export async function geldigeBeheerSessie(req, cfg, nu = Date.now()) {
+  if (!cfg || new URL(req.url).origin !== SITE_ORIGIN) return false;
+  const m = /^(1\.([0-9]{1,12})\.[a-f0-9]{32})\.([a-f0-9]{64})$/.exec(leesCookie(req, BEHEER));
+  if (!m) return false;
+  const nuS = Math.floor(nu / 1000), tot = Number(m[2]);
+  if (tot <= nuS || tot > nuS + BEHEER_TTL) return false;
+  const { key, msg } = await mac(cfg, 'beheer', m[1], 'verify');
+  return crypto.subtle.verify('HMAC', key, bytes(m[3]), msg);
 }

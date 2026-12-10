@@ -1,6 +1,7 @@
 // netlify/functions/force-backup.mjs
 // Handmatig een backup forceren vanuit de Beheeromgeving
 import { getStore } from "@netlify/blobs";
+import { beheerVereist } from "../shared/beheer-poort.mjs";
 
 export default async (request) => {
   const expectedToken = process.env.APP_API_TOKEN;
@@ -9,6 +10,10 @@ export default async (request) => {
   if (!expectedToken || !receivedToken || receivedToken !== expectedToken) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
   }
+
+  // Sinds v3.2: beheerrechten server-side gescheiden zodra de directe wachtwoordtoegang actief is.
+  const geenBeheer = await beheerVereist(request);
+  if (geenBeheer) return geenBeheer;
 
   try {
     const store = getStore("nhl-assessment");

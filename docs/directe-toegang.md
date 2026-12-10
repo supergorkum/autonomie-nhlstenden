@@ -12,6 +12,17 @@ Doel: de site op https://autonomie-nhlstenden.netlify.app is rechtstreeks te ope
 - Alleen actief op het productieadres. Op previews en andere adressen doet de code niets.
 - Pogingen worden begrensd: 8 per afzender en 40 in totaal per 15 minuten, met voorwaardelijke schrijfacties in de store `nhl-site-pogingen`. Daarvoor gebruikt de nieuwe functie `@netlify/blobs` 11 onder de naam `blobs-nieuw`; de bestaande functies blijven op 8.2.
 
+## Scheiding van beheerrechten (v3.2)
+
+Het token `VITE_API_TOKEN` zit in de bundel en is dus voor iedereen die de pagina ziet zichtbaar. Het is geen bewijs van beheerrechten. Daarom geldt, zodra `ANHL_SITE_AUTH` geldig is en alleen op het productieadres:
+
+- `restore-backup` (ook de voorvertoning) en `force-backup` eisen naast `x-api-token` een beheersessie: koek `__Host-anhl-beheer`, 2 uur, ondertekend met dezelfde sleutel, aparte HMAC-context.
+- De beheersessie komt alleen uit `POST /api/beheer-inloggen`, dat het beheerwachtwoord server-side controleert tegen dezelfde gezouten hash als `BEHEER_SLOT` in `src/App.jsx` (de test `toets-beheer-scheiding.mjs` bewaakt dat ze gelijk blijven). Het sitewachtwoord geeft nooit een beheersessie. Pogingen zijn begrensd (store `nhl-beheer-pogingen`).
+- De Beheer-ingang in de app roept die login aan na de controle in de browser.
+- Zonder `ANHL_SITE_AUTH` verandert er niets aan bestaande toegang.
+
+Niet gescheiden, bewust: `load-data`, `save-data`, `list-backups` (alleen tijdstippen) en de exporttijdstip-functies blijven op het token, omdat gewone gebruikers scores lezen en opslaan. Wie binnen is kan dus scores schrijven. Wil Edgar ook dat gescheiden hebben, dan is dat een productbesluit (wie mag scores wijzigen).
+
 ## Het geheim aanmaken (door Edgar of een door hem aangewezen persoon)
 
 1. Draai in een kloon van de repo: `node scripts/maak-site-config.mjs`. Het wachtwoord wordt verborgen ingetikt en nergens opgeslagen.
@@ -26,4 +37,4 @@ Verwijder `ANHL_SITE_AUTH` en publiceer opnieuw: de poort gedraagt zich weer als
 
 ## Toetsen
 
-`node --test scripts/toets-site-toegang.mjs` en `npm run controle`.
+`node --test scripts/toets-site-toegang.mjs scripts/toets-beheer-scheiding.mjs` (de laatste test van de echte functiebestanden vraagt `npm install`) en `npm run controle`.

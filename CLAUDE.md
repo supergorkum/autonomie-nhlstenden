@@ -91,7 +91,9 @@ Google Drive bewaart het uitvoerbit niet altijd. Is `pre-push` niet uitvoerbaar,
   verifier en signingKey; aanmaken met `node scripts/maak-site-config.mjs`,
   scopes Functions en Edge Functions, alleen Production). Zonder dat geheim is
   er niets veranderd. Het wachtwoord staat nergens in git of chat en geeft geen
-  Beheerrechten. Uitleg en terugdraaien: `docs/directe-toegang.md`.
+  Beheerrechten. Sinds v3.2 eisen `restore-backup` en `force-backup` dan ook een server-side
+  beheersessie (`/api/beheer-inloggen`); het token uit de bundel telt niet als
+  beheerbewijs. Uitleg en terugdraaien: `docs/directe-toegang.md`.
 
 - `APP_API_TOKEN`: omgevingsvariabele in Netlify. Alle functions controleren die tegen de header `x-api-token`. Zonder de variabele geven ze een 500.
 - `VITE_API_TOKEN`: staat in Netlify (alle scopes, nagekeken op 1 november 2026, alleen de naam). De build zet hem in de bundel en de app stuurt hem mee. Zonder deze variabele valt de app terug op wat er op het inlogscherm is ingetikt; in de lokale proef is dat zo.

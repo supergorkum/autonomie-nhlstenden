@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component {
 // ──────────────────────────────────────────────────────────────
 // VERSIE: verhoog met 0.1 bij elke release
 // ──────────────────────────────────────────────────────────────
-const VERSION = "v3.1";
+const VERSION = "v3.2";
 // Wachtwoord voor Beheer (v2.9, op verzoek van Edgar, 2 november 2026). Hier staat
 // alleen een gezouten PBKDF2-hash; het wachtwoord zelf staat in .sleutels/ en mag
 // nergens in git komen (npm run controle houdt dat tegen). Nieuw wachtwoord: maak
@@ -61,6 +61,15 @@ function dn(app, useSecondary) {
 }
 
 const CHANGELOG = [
+  {
+    versie: "v3.2",
+    datum: "10 december 2026",
+    wijzigingen: [
+      "Beheerrechten zijn nu ook op de server gescheiden: back-up herstellen en handmatig een back-up maken vragen een beheersessie, die alleen het beheerwachtwoord geeft",
+      "Wie met het sitewachtwoord binnenkomt, kan deze twee acties dus niet uitvoeren, ook niet met het token uit de pagina",
+      "Geldt zodra de directe wachtwoordtoegang aan staat; tot die tijd verandert er niets",
+    ],
+  },
   {
     versie: "v3.1",
     datum: "10 december 2026",
@@ -4951,7 +4960,21 @@ ${(function(){
     async function probeerBeheer() {
       if (adminBezig) return;
       setAdminBezig(true);
-      const goed = await beheerWachtwoordKlopt(adminPin).catch(() => false);
+      const pin = adminPin;
+      let goed = await beheerWachtwoordKlopt(pin).catch(() => false);
+      if (goed) {
+        // Sinds v3.2 controleert ook de server het beheerwachtwoord en geeft een aparte beheersessie.
+        // Zonder die server-login weigeren back-up herstellen en handmatig back-uppen (403).
+        // 404 betekent: directe wachtwoordtoegang staat uit, dan verandert er niets.
+        try {
+          const r = await fetch("/api/beheer-inloggen", {
+            method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ wachtwoord: pin }),
+          });
+          goed = r.ok || r.status === 404;
+        } catch { goed = false; }
+      }
       setAdminBezig(false);
       setAdminPin("");
       if (goed) { setAdminFout(false); setAdminUnlocked(true); }
