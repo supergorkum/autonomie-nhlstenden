@@ -85,6 +85,14 @@ Google Drive bewaart het uitvoerbit niet altijd. Is `pre-push` niet uitvoerbaar,
   `a2b`). Bron: `portfolio-ai2business/demo-slot/a2b-poort.js` en
   `ontwerp-doorgang-demos.md`.
 
+- **Directe toegang met het sitewachtwoord (v3.1, 10 december 2026).** Naast de
+  doorgangspas van de portfolio kan de site rechtstreeks met een wachtwoord
+  worden geopend. Aan/uit via het geheim `ANHL_SITE_AUTH` (JSON met salt,
+  verifier en signingKey; aanmaken met `node scripts/maak-site-config.mjs`,
+  scopes Functions en Edge Functions, alleen Production). Zonder dat geheim is
+  er niets veranderd. Het wachtwoord staat nergens in git of chat en geeft geen
+  Beheerrechten. Uitleg en terugdraaien: `docs/directe-toegang.md`.
+
 - `APP_API_TOKEN`: omgevingsvariabele in Netlify. Alle functions controleren die tegen de header `x-api-token`. Zonder de variabele geven ze een 500.
 - `VITE_API_TOKEN`: staat in Netlify (alle scopes, nagekeken op 1 november 2026, alleen de naam). De build zet hem in de bundel en de app stuurt hem mee. Zonder deze variabele valt de app terug op wat er op het inlogscherm is ingetikt; in de lokale proef is dat zo.
 - **Geen eigen codes meer in de site (v2.7, 1 november 2026).** Het inlogscherm en het toegangsscherm van Beheer blijven staan, maar laten iedereen door, ook met een leeg veld. Reden: de site is een demo en staat in zijn geheel achter het sitewachtwoord van Netlify (`requiresPassword: true`). Besluit van Edgar. Niet terugzetten tenzij Edgar erom vraagt; in `src/App.jsx` staat bij beide plekken een opmerking. Uitzondering sinds v2.9: zie het punt hieronder over Beheer. De oude codes waren constanten in de code, niet in de opslag; er staat dus niets ouds in Netlify Blobs.

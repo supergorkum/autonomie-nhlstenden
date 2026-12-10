@@ -1,6 +1,6 @@
 {
   "name": "nhl-soevereiniteitsassessment",
-  "version": "2.9.0",
+  "version": "3.1.0",
   "description": "Digitale Autonomie-assessment, NHL Stenden Hogeschool",
   "private": true,
   "type": "module",
@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0",
+    "blobs-nieuw": "npm:@netlify/blobs@11.1.12",
     "d3": "^7.9.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

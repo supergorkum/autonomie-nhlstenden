@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component {
 // ──────────────────────────────────────────────────────────────
 // VERSIE: verhoog met 0.1 bij elke release
 // ──────────────────────────────────────────────────────────────
-const VERSION = "v2.9";
+const VERSION = "v3.1";
 // Wachtwoord voor Beheer (v2.9, op verzoek van Edgar, 2 november 2026). Hier staat
 // alleen een gezouten PBKDF2-hash; het wachtwoord zelf staat in .sleutels/ en mag
 // nergens in git komen (npm run controle houdt dat tegen). Nieuw wachtwoord: maak
@@ -61,6 +61,15 @@ function dn(app, useSecondary) {
 }
 
 const CHANGELOG = [
+  {
+    versie: "v3.1",
+    datum: "10 december 2026",
+    wijzigingen: [
+      "Rechtstreeks inloggen met een wachtwoord op dit adres, zonder omweg via de portfolio. De toegang via A.I. 2 Business blijft werken",
+      "Het wachtwoord geeft toegang tot de site, niet tot Beheer: Beheer houdt zijn eigen wachtwoord",
+      "Inlogpogingen worden begrensd; de sessie loopt na 12 uur af",
+    ],
+  },
   {
     versie: "v2.9",
     datum: "2 november 2026",
@@ -5873,7 +5882,7 @@ ${(function(){
               <div className="grid grid-cols-3 gap-3">
                 {[
                   { icon:"🖥️", titel:"Toegang via A.I. 2 Business", status:"Actief", kleur:"#1E3A8A", bg:"#EFF6FF",
-                    tekst:"De hele site, ook de serverfuncties, zit achter de toegang van de portfolio van A.I. 2 Business. Zonder doorgangspas krijg je geen enkele pagina te zien. Het inlogscherm binnen de site laat in deze demo iedereen door." },
+                    tekst:"De site is alleen te openen met het wachtwoord voor deze site of via de toegang van de portfolio van A.I. 2 Business. Zonder een van beide krijg je geen enkele pagina te zien. Het wachtwoord geeft geen toegang tot Beheer; dat heeft een eigen wachtwoord. Het inlogscherm binnen de site laat in deze demo iedereen door." },
                   { icon:"🔑", titel:"API-tokencheck (server)", status:"Actief v1.7+", kleur:"#15803d", bg:"#dcfce7",
                     tekst:"Vanaf versie 1.7 stuurt de browser bij elke API-aanroep een token mee als request-header (x-api-token). De Netlify Function valideert dit token server-side tegen een omgevingsvariabele (APP_API_TOKEN). Verzoeken zonder geldig token worden geweigerd met HTTP 401." },
                   { icon:"🔐", titel:"Beheeromgeving", status:"Wachtwoord", kleur:"#6d28d9", bg:"#faf5ff",
