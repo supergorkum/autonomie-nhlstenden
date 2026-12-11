@@ -102,47 +102,5 @@ test('inloggen: zonder configuratie bestaat het pad niet', async () => {
   assert.equal(r.status, 404);
 });
 
-// De poort (edge function), met een nagebootste Netlify-omgeving.
-async function poort(omgeving, fetchPas = async () => ({ ok: false })) {
-  globalThis.Netlify = { env: { get: k => omgeving[k] } };
-  const echteFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: (await fetchPas()).ok }) });
-  const mod = await import('../netlify/edge-functions/a2b-poort.js?x=' + Math.random());
-  return { handler: mod.default, herstel: () => { globalThis.fetch = echteFetch; } };
-}
-const pagina = (pad, extra = {}) => verzoek(pad, { headers: { accept: 'text/html', ...extra } });
-const koekjes = (o = {}) => ({ cookies: { get: k => o[k] } });
+// De poort zelf wordt getoetst in scripts/toets-poort.mjs (v3.4).
 
-test('poort zonder configuratie: gedrag blijft zoals voor v3.1', async () => {
-  const { handler, herstel } = await poort({});
-  try {
-    const html = await handler(pagina('/'), koekjes());
-    assert.equal(html.status, 302); assert.match(html.headers.get('location'), /^https:\/\/edgar-van-gorkum\.netlify\.app\/api\/doorgang/);
-    assert.equal((await handler(verzoek('/app.js'), koekjes())).status, 401);
-    assert.equal((await handler(verzoek(SITE_LOGIN), koekjes())).status, 401);
-  } finally { herstel(); }
-});
-test('poort met configuratie: loginpagina in plaats van omleiding, bestaande passen blijven werken', async () => {
-  const { handler, herstel } = await poort({ ANHL_SITE_AUTH: cfgTekst }, async () => ({ ok: true }));
-  try {
-    const html = await handler(pagina('/'), koekjes());
-    assert.equal(html.status, 200); assert.match(await html.text(), /name="wachtzin"/);
-    assert.equal((await handler(verzoek('/app.js'), koekjes())).status, 401);
-    assert.equal(await handler(verzoek(SITE_LOGIN, { method: 'POST' }), koekjes()), undefined);
-    assert.equal(await handler(pagina('/'), koekjes({ a2b: 'pas' })), undefined);
-    const nieuw = await handler(pagina('/?a2b=pas'), koekjes());
-    assert.equal(nieuw.status, 302); assert.match(nieuw.headers.get('set-cookie'), /a2b=pas/);
-    const s = await maakSiteSessie(cfg);
-    assert.equal(await handler(pagina('/', { cookie: SESSIE + '=' + s }), koekjes()), undefined);
-    assert.equal(await handler(verzoek('/api/load-data', { headers: { cookie: SESSIE + '=' + s } }), koekjes()), undefined);
-    const vals = await handler(pagina('/', { cookie: SESSIE + '=' + s.slice(0, -2) + '00' }), koekjes());
-    assert.equal(vals.status, 200);
-  } finally { herstel(); }
-});
-test('poort op een ander adres (preview) negeert de directe toegang', async () => {
-  const { handler, herstel } = await poort({ ANHL_SITE_AUTH: cfgTekst });
-  try {
-    const r = await handler(new Request('https://deploy-preview--autonomie-nhlstenden.netlify.app/', { headers: { accept: 'text/html' } }), koekjes());
-    assert.equal(r.status, 302);
-  } finally { herstel(); }
-});

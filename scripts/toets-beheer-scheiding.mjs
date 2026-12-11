@@ -45,9 +45,11 @@ test('de hash in de server is dezelfde als in src/App.jsx', () => {
   const m = /const BEHEER_SLOT = \{ zout: "([a-f0-9]+)", rondes: (\d+), hash: "([a-f0-9]+)" \}/.exec(app);
   assert.deepEqual({ zout: m[1], rondes: Number(m[2]), hash: m[3] }, BEHEER_SLOT);
 });
-test('zonder ANHL_SITE_AUTH verandert er niets: geen beheersessie nodig', async () => {
-  assert.equal(await beheerVereist(verzoek('/api/restore-backup', { method: 'POST' }), undefined), null);
-  assert.equal(await beheerVereist(verzoek('/api/restore-backup', { method: 'POST' }), 'ongeldig'), null);
+test('zonder geldige ANHL_SITE_AUTH faalt dicht: geen beheersessie, dus 403', async () => {
+  for (const env of [undefined, 'ongeldig', '{}']) {
+    const r = await beheerVereist(verzoek('/api/restore-backup', { method: 'POST', headers: { 'x-api-token': 'iets' } }), env);
+    assert.equal(r.status, 403);
+  }
 });
 test('met ANHL_SITE_AUTH: token of siteSessie alleen geeft geen beheer (403)', async () => {
   const zonder = await beheerVereist(verzoek('/api/restore-backup', { method: 'POST', headers: { 'x-api-token': 'iets' } }), cfgTekst);

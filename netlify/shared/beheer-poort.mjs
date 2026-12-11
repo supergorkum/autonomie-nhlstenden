@@ -24,8 +24,8 @@ export async function beheerVereist(req, env = process.env.ANHL_SITE_AUTH) {
   // ander host geldt de eis zodra de configuratie bestaat. Een beheersessie bestaat alleen op het
   // canonieke adres, dus elders weigeren deze functies altijd.
   const cfg = leesSiteConfig(env);
-  if (!cfg) return null;
-  if (await geldigeBeheerSessie(req, cfg)) return null;
+  // Faalt dicht (v3.4): zonder geldige configuratie is er geen beheersessie te maken, dus ook geen toegang.
+  if (cfg && await geldigeBeheerSessie(req, cfg)) return null;
   return new Response(JSON.stringify({ error: 'Alleen met de beheerlogin. Open Beheer en voer het beheerwachtwoord in.' }), {
     status: 403, headers: { ...noCache, 'Content-Type': 'application/json' },
   });

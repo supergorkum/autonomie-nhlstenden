@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component {
 // ──────────────────────────────────────────────────────────────
 // VERSIE: verhoog met 0.1 bij elke release
 // ──────────────────────────────────────────────────────────────
-const VERSION = "v3.3";
+const VERSION = "v3.4";
 // Wachtwoord voor Beheer (v2.9, op verzoek van Edgar, 2 november 2026). Hier staat
 // alleen een gezouten PBKDF2-hash; het wachtwoord zelf staat in .sleutels/ en mag
 // nergens in git komen (npm run controle houdt dat tegen). Nieuw wachtwoord: maak
@@ -61,6 +61,16 @@ function dn(app, useSecondary) {
 }
 
 const CHANGELOG = [
+  {
+    versie: "v3.4",
+    datum: "11 december 2026",
+    wijzigingen: [
+      "De site is weer direct open: na het invullen van het adres is de tool meteen actief, zonder inlogscherm en zonder wachtwoord",
+      "Geen toegang meer via de portfolio van A.I. 2 Business en geen eigen sitewachtwoord",
+      "Beheer blijft achter het aparte beheerwachtwoord, en back-up herstellen en handmatig een back-up maken vragen dat wachtwoord ook op de server",
+      "Scores, back-ups en alle bestaande gegevens zijn niet aangeraakt",
+    ],
+  },
   {
     versie: "v3.3",
     datum: "10 december 2026",
@@ -2224,10 +2234,17 @@ function GeoKaartCompact({ apps, useSecondaryName, calcScores, appColor, d3 }) {
 
 function App() {
   // ── Login state ─────────────────────────────────────────────
-  const [loggedIn,   setLoggedIn]   = useState(false);
+  // Geen inlogscherm meer (v3.4, besluit van Edgar, 11 december 2026): de site opent direct.
+  const [loggedIn,   setLoggedIn]   = useState(() => {
+    try {
+      sessionStorage.setItem("nhl_auth", "ok");
+      sessionStorage.setItem("nhl_api_token", import.meta.env.VITE_API_TOKEN || "");
+    } catch {}
+    return true;
+  });
   const [loginInput, setLoginInput] = useState("");
   // Geen toegangscode meer in de browser (v2.7, besluit van Edgar, 1 november 2026):
-  // de hele site staat achter de toegang van A.I. 2 Business (sinds v2.8). Niet terugzetten
+  // de site is open (sinds v3.4, besluit van Edgar). Niet terugzetten
   // tenzij Edgar erom vraagt.
   // API-token: komt uit VITE_API_TOKEN (gezet in Netlify) en gaat als request-header
   // mee, zodat de Netlify Functions server-side kunnen controleren of het verzoek geldig is.
@@ -2482,7 +2499,7 @@ function App() {
               </button>
 
               <p className="text-xs text-center mt-5" style={{ color:"#94a3b8" }}>
-                Toegang loopt via A.I. 2 Business. Hier hoef je niets in te vullen.
+                Je bent binnen met het wachtwoord voor deze site. Hier hoef je niets in te vullen.
               </p>
               <div className="mt-5 pt-4" style={{ borderTop:"1px solid #f1f5f9" }}>
                 <p className="text-xs text-center leading-relaxed" style={{ color:"#cbd5e1" }}>
@@ -5911,8 +5928,8 @@ ${(function(){
               <p className="text-xs font-bold mb-2 uppercase tracking-wide" style={{ color:"#9ca3af" }}>Toegangsbeveiliging</p>
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  { icon:"🖥️", titel:"Toegang via A.I. 2 Business", status:"Actief", kleur:"#1E3A8A", bg:"#EFF6FF",
-                    tekst:"De site is alleen te openen met het wachtwoord voor deze site of via de toegang van de portfolio van A.I. 2 Business. Zonder een van beide krijg je geen enkele pagina te zien. Het wachtwoord geeft geen toegang tot Beheer; dat heeft een eigen wachtwoord. Het inlogscherm binnen de site laat in deze demo iedereen door." },
+                  { icon:"🖥️", titel:"Open toegang", status:"Open", kleur:"#92400e", bg:"#fffbeb",
+                    tekst:"De site is open: wie het adres kent, ziet de tool en de gegevens zonder wachtwoord. Beheer en het terugzetten of maken van back-ups blijven achter het beheerwachtwoord. Voer in deze tool geen gegevens in die niet openbaar mogen zijn." },
                   { icon:"🔑", titel:"API-tokencheck (server)", status:"Actief v1.7+", kleur:"#15803d", bg:"#dcfce7",
                     tekst:"Vanaf versie 1.7 stuurt de browser bij elke API-aanroep een token mee als request-header (x-api-token). De Netlify Function valideert dit token server-side tegen een omgevingsvariabele (APP_API_TOKEN). Verzoeken zonder geldig token worden geweigerd met HTTP 401." },
                   { icon:"🔐", titel:"Beheeromgeving", status:"Wachtwoord", kleur:"#6d28d9", bg:"#faf5ff",

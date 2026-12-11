@@ -9,7 +9,6 @@ export const FORMULIER = '__Host-anhl-site-form';
 export const BEHEER = '__Host-anhl-beheer';
 export const BEHEER_TTL = 2 * 60 * 60;
 export const TTL = 12 * 60 * 60;
-export const PORTFOLIO = 'https://edgar-van-gorkum.netlify.app';
 export const noCache = {
   'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer', 'Vary': 'Cookie',
@@ -109,8 +108,7 @@ export function siteInlogpagina(melding = '', status = 200, extra = {}) {
     + (veilig ? '<p role="alert">' + veilig + '</p>' : '')
     + '<form method="post" action="' + SITE_LOGIN + '"><input type="hidden" name="formulier" value="' + code + '">'
     + '<label for="wachtwoord">Wachtwoord</label><input id="wachtwoord" name="wachtzin" type="password" maxlength="128" required autocomplete="current-password">'
-    + '<div><button type="submit">Inloggen</button></div></form><hr>'
-    + '<p><small>Toegang via A.I. 2 Business blijft werken: <a href="' + PORTFOLIO + '/api/doorgang?naar=autonomie&amp;pad=%2F">inloggen via de portfolio</a>.</small></p></section></main></html>';
+    + '<div><button type="submit">Inloggen</button></div></form></section></main></html>';
   const h = new Headers({
     ...noCache, ...extra, 'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -120,7 +118,7 @@ export function siteInlogpagina(melding = '', status = 200, extra = {}) {
 }
 
 // Beheersessie: aparte ondertekende koek (label 'beheer'), alleen uit te geven na het beheerwachtwoord.
-// Een siteSessie of doorgangspas geeft dit nooit.
+// Een siteSessie geeft dit nooit.
 export async function maakBeheerSessie(cfg, nu = Date.now()) {
   const body = '1.' + (Math.floor(nu / 1000) + BEHEER_TTL) + '.' + random(16);
   const { key, msg } = await mac(cfg, 'beheer', body, 'sign');

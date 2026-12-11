@@ -75,25 +75,14 @@ Google Drive bewaart het uitvoerbit niet altijd. Is `pre-push` niet uitvoerbaar,
 
 ## Sleutels en wachtwoorden (alleen de plek)
 
-- **Toegang via A.I. 2 Business (sinds v2.8, 2 november 2026).** Het
-  Netlify-sitewachtwoord staat uit. `netlify/edge-functions/a2b-poort.js`
-  bewaakt nu de hele site, ook de serverfuncties onder `/.netlify/functions/`
-  (nagekeken: zonder pas 401). Binnen kom je alleen met een doorgangspas van de
-  portfolio (https://edgar-van-gorkum.netlify.app, ingelogd); anders stuurt het
-  slot naar het inlogscherm van de portfolio. Functies die de eigen site
-  aanroepen, moeten het koekje van de bezoeker meesturen (het koekje heet nu
-  `a2b`). Bron: `portfolio-ai2business/demo-slot/a2b-poort.js` en
-  `ontwerp-doorgang-demos.md`.
-
-- **Directe toegang met het sitewachtwoord (v3.1, 10 december 2026).** Naast de
-  doorgangspas van de portfolio kan de site rechtstreeks met een wachtwoord
-  worden geopend. Aan/uit via het geheim `ANHL_SITE_AUTH` (JSON met salt,
-  verifier en signingKey; aanmaken met `node scripts/maak-site-config.mjs`,
-  scopes Functions en Edge Functions, alleen Production). Zonder dat geheim is
-  er niets veranderd. Het wachtwoord staat nergens in git of chat en geeft geen
-  Beheerrechten. Sinds v3.2 eisen `restore-backup` en `force-backup` dan ook een server-side
-  beheersessie (`/api/beheer-inloggen`); het token uit de bundel telt niet als
-  beheerbewijs. Uitleg en terugdraaien: `docs/directe-toegang.md`.
+- **Open site (sinds v3.4, 11 december 2026, besluit van Edgar).** Geen poort, geen portfolio, geen sitewachtwoord en geen
+  inlogscherm: na het invullen van het adres is de tool meteen actief. Er is geen edge function meer. Wie het adres kent,
+  kan scores lezen en schrijven (het token uit de bundel is geen beveiliging). Beheerrechten blijven gescheiden:
+  `restore-backup` en `force-backup` eisen server-side een beheersessie (`/api/beheer-inloggen`, afgesproken
+  beheerwachtwoord, hash in `BEHEER_SLOT`). Dat vraagt dat het geheim `ANHL_SITE_AUTH` in Netlify (Production) blijft
+  staan: de ondertekeningssleutel eruit tekent de beheersessie. Ontbreekt het geheim, dan weigeren die twee functies
+  alles (403). Niet weghalen. Het inlogscherm van de app is vervangen door automatisch binnenkomen. Gegevens in de tool zijn
+  daardoor openbaar: geen gevoelige gegevens invoeren. Terugdraaien: vorige commit (v3.3, `b175d98`) publiceren.
 
 - `APP_API_TOKEN`: omgevingsvariabele in Netlify. Alle functions controleren die tegen de header `x-api-token`. Zonder de variabele geven ze een 500.
 - `VITE_API_TOKEN`: staat in Netlify (alle scopes, nagekeken op 1 november 2026, alleen de naam). De build zet hem in de bundel en de app stuurt hem mee. Zonder deze variabele valt de app terug op wat er op het inlogscherm is ingetikt; in de lokale proef is dat zo.
